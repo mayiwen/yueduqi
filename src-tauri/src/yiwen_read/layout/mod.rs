@@ -1,22 +1,21 @@
-use memmap2::Mmap;
-use std::{fmt::format, fs};
-use std::{fs::File, str::Chars, sync::Condvar};
-
-use tauri::path::BaseDirectory;
-use tauri::{plugin, AppHandle, Emitter, Manager};
-
-use crate::{yiwen_common::my_enum::Direction, yiwen_read::font::is_full_width};
-
+//// 主排版逻辑 yueduqi\src-tauri\src\yiwen_read\layout\mod.rs
 use super::{input::InputValue, output::YiwenReadOutput};
+use crate::{yiwen_common::my_enum::Direction, yiwen_read::font::is_full_width};
+use book_models::BookChapter;
+use memmap2::Mmap;
+use regex::Regex;
+use std::sync::OnceLock;
+use std::{fs::File, str::Chars};
+use tauri::{AppHandle, Manager};
 type OutPutResult = Vec<Vec<Option<YiwenReadOutput>>>;
 type OutVec = Vec<Vec<YiwenReadOutput>>;
-
+static CHAPTER_RE: OnceLock<Regex> = OnceLock::new();
+static EN_RE: OnceLock<Regex> = OnceLock::new();
 // 通过这个方法得到一个布局
 pub fn get_layout(line_size: usize, row_size: usize) -> OutPutResult {
     let mut vec: OutPutResult = vec![vec![None; row_size]; line_size];
     vec
 }
-
 pub fn get_layout_font_core(
     input: &InputValue,
     app: AppHandle,
@@ -24,9 +23,7 @@ pub fn get_layout_font_core(
     match input.direction {
         // 向下翻页的逻辑
         Direction::Down => {
-            println!("{}", "执行了向下点击的操作");
             let ret = get_one_page_when_downn(&input, app);
-
             match ret {
                 Ok(ret) => {
                     return Ok(ret);
@@ -38,7 +35,6 @@ pub fn get_layout_font_core(
         }
         // 向上翻页的逻辑
         Direction::Up => {
-            println!("{}", "执行了向上点击的操作");
             let ret = get_one_page_when_up(&input, app);
             if input.line_index == 0 && input.row_index == 0 {
                 return Err("当前已在第一行，无法向上翻页！".to_string());
@@ -48,53 +44,26 @@ pub fn get_layout_font_core(
                     return Ok(ret);
                 }
                 Err(err) => {
-                    // println!("{}p", err)
                     return Err(err.to_string());
                 }
             }
         }
         Direction::None => {
-            println!(
-                "{}",
-                "触发此操作的场景有：1、第一次点击书本进入页面。2、用户缩放屏幕触发重置。"
-            );
             let ret = get_one_page_when_reload(&input, app);
-
             match ret {
                 Ok(ret) => {
                     return Ok(ret);
                 }
                 Err(err) => {
                     return Err(err.to_string());
-                    // println!("{}p", err)
                 }
             }
         }
-        // 向下翻页的逻辑
-        // Direction::Up => {},
-        // 如果没有翻页，而是改变的屏幕大小
-        // Direction::None => {},
         // 其他属于未定义的操作，不做任何事情。
         _ => {}
     };
     Err("this is default".to_string())
 }
-pub fn get_layout_font(input: &InputValue) -> OutPutResult {
-    let mut vec: Vec<Vec<Option<YiwenReadOutput>>> = get_layout(input.line_size, input.row_size);
-    match input.direction {
-        // 向下翻页的逻辑
-        Direction::Down => {}
-        Direction::None => {}
-        // 向下翻页的逻辑
-        // Direction::Up => {},
-        // 如果没有翻页，而是改变的屏幕大小
-        // Direction::None => {},
-        // 其他属于未定义的操作，不做任何事情。
-        _ => {}
-    }
-    vec
-}
-
 fn get_one_page_when_reload(
     input: &InputValue,
     app: AppHandle,
@@ -128,39 +97,24 @@ fn get_one_page_when_up(
     };
     Ok(ret)
 }
-
 fn read_with_mmap(
     input: &InputValue,
     app: AppHandle,
 ) -> Result<Vec<Vec<YiwenReadOutput>>, &'static str> {
     let file;
-    #[cfg(any(target_os = "android", target_os = "ios"))]
-    {
-        let private_path = app.path().app_data_dir();
-        let private_path = match private_path {
-            Ok(private_path) => private_path,
-            Err(_) => return Err("私有路径出错"),
-        };
-        let app_path = private_path.to_str().ok_or("Invalid UTF-8")?.to_string();
-        let target_path = std::path::PathBuf::from(&app_path).join(&input.path.clone());
-        file = match File::open(target_path.to_string_lossy().into_owned().clone()) {
-            Ok(file) => file,
-            Err(_) => {
-                return Err("open file is error, the file is not exist or cannot read this file");
-            }
-        };
-    }
-
-    #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
-    {
-        file = match File::open(input.path.clone()) {
-            Ok(file) => file,
-            Err(_) => {
-                return Err("open file is error, the file is not exist or cannot read this file");
-            }
-        };
-    }
-
+    let private_path = app.path().app_data_dir();
+    let private_path = match private_path {
+        Ok(private_path) => private_path,
+        Err(_) => return Err("私有路径出错"),
+    };
+    let app_path = private_path.to_str().ok_or("Invalid UTF-8")?.to_string();
+    let target_path = std::path::PathBuf::from(&app_path).join(&input.path.clone());
+    file = match File::open(target_path.to_string_lossy().into_owned().clone()) {
+        Ok(file) => file,
+        Err(_) => {
+            return Err("打方文件失败，您的文件可能不是txt文件，如果是，请删除重新导入重试。");
+        }
+    };
     let mmap = unsafe { Mmap::map(&file) };
     let mmap = match mmap {
         Ok(mmap) => mmap,
@@ -172,11 +126,6 @@ fn read_with_mmap(
         Err(_) => return Err("读取文件出错。"),
     };
     // 计算行数（比直接 split('\n') 更高效）
-
-    let mut count = 0;
-    let mut a = 100;
-    let b = 900;
-
     let lines: Vec<String> = content
         .lines()
         .map(|line| line.chars().collect())
@@ -194,7 +143,6 @@ fn read_with_mmap(
             end_line_end_row_index = last_char_index;
         }
     }
-
     let mut vec_collect = vec![];
     let mut open = false;
     let mut is_will_move = false;
@@ -211,7 +159,6 @@ fn read_with_mmap(
             for item in vec_ret {
                 let start_row_index = item[0].row_index;
                 let end_row_index = item[item.len() - 1].row_index;
-
                 if is_will_move {
                     vec_collect.push(item);
                     // push 之后，我会判断，这个数组满了没？ 如果满了，就要打断这个循环了。
@@ -222,10 +169,6 @@ fn read_with_mmap(
                 } else {
                     // 我会判断这个下标。
                     if input.row_index >= start_row_index && input.row_index <= end_row_index {
-                        println!(
-                            "{} - {} - {} - {}",
-                            input.row_index, start_row_index, input.row_index, end_row_index
-                        );
                         is_will_move = true;
                         vec_collect.push(item);
                         // push 之后，我会判断，这个数组满了没？ 如果满了，就要打断这个循环了。
@@ -259,32 +202,21 @@ fn read_with_mmap_down(
     app: AppHandle,
 ) -> Result<Vec<Vec<YiwenReadOutput>>, &'static str> {
     let file;
-     #[cfg(any(target_os = "android", target_os = "ios"))]
-    {
-        let private_path = app.path().app_data_dir();
-        let private_path = match private_path {
-            Ok(private_path) => private_path,
-            Err(_) => return Err("私有路径出错"),
-        };
-        let app_path = private_path.to_str().ok_or("Invalid UTF-8")?.to_string();
-        let target_path = std::path::PathBuf::from(&app_path).join(&input.path.clone());
-        file = match File::open(target_path.to_string_lossy().into_owned().clone()) {
-            Ok(file) => file,
-            Err(_) => {
-                return Err("open file is error, the file is not exist or cannot read this file");
-            }
-        };
-    }
-
-    #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
-    {
-        file = match File::open(input.path.clone()) {
-            Ok(file) => file,
-            Err(_) => {
-                return Err("open file is error, the file is not exist or cannot read this file");
-            }
-        };
-    }
+    //  #[cfg(any(target_os = "android", target_os = "ios"))]
+    // {
+    let private_path = app.path().app_data_dir();
+    let private_path = match private_path {
+        Ok(private_path) => private_path,
+        Err(_) => return Err("私有路径出错"),
+    };
+    let app_path = private_path.to_str().ok_or("Invalid UTF-8")?.to_string();
+    let target_path = std::path::PathBuf::from(&app_path).join(&input.path.clone());
+    file = match File::open(target_path.to_string_lossy().into_owned().clone()) {
+        Ok(file) => file,
+        Err(_) => {
+            return Err("打方文件失败，您的文件可能不是txt文件，如果是，请删除重新导入重试。");
+        }
+    };
     let mmap = unsafe { Mmap::map(&file) };
     let mmap = match mmap {
         Ok(mmap) => mmap,
@@ -298,7 +230,6 @@ fn read_with_mmap_down(
     };
     // 计算行数（比直接 split('\n') 更高效）
     let lines: Vec<String> = content.lines().map(|line| line.chars().collect()).collect();
-
     let line_count = content.lines().count();
     let mut end_line_end_row_index = 0;
     if let Some(last_line) = lines.last() {
@@ -359,7 +290,6 @@ fn read_with_mmap_down(
             ]);
         }
     }
-    // println!("{:?}", vec_collect);
     Ok(vec_collect)
 }
 fn read_with_mmap_up(
@@ -367,44 +297,28 @@ fn read_with_mmap_up(
     app: AppHandle,
 ) -> Result<Vec<Vec<YiwenReadOutput>>, &'static str> {
     let file;
-    #[cfg(any(target_os = "android", target_os = "ios"))]
-    {
-        let private_path = app.path().app_data_dir();
-        let private_path = match private_path {
-            Ok(private_path) => private_path,
-            Err(_) => return Err("私有路径出错"),
-        };
-        let app_path = private_path.to_str().ok_or("Invalid UTF-8")?.to_string();
-        let target_path = std::path::PathBuf::from(&app_path).join(&input.path.clone());
-        file = match File::open(target_path.to_string_lossy().into_owned().clone()) {
-            Ok(file) => file,
-            Err(_) => {
-                return Err("open file is error, the file is not exist or cannot read this file");
-            }
-        };
-    }
-
-    #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
-    {
-        file = match File::open(input.path.clone()) {
-            Ok(file) => file,
-            Err(_) => {
-                return Err("open file is error, the file is not exist or cannot read this file");
-            }
-        };
-    }
+    let private_path = app.path().app_data_dir();
+    let private_path = match private_path {
+        Ok(private_path) => private_path,
+        Err(_) => return Err("私有路径出错"),
+    };
+    let app_path = private_path.to_str().ok_or("Invalid UTF-8")?.to_string();
+    let target_path = std::path::PathBuf::from(&app_path).join(&input.path.clone());
+    file = match File::open(target_path.to_string_lossy().into_owned().clone()) {
+        Ok(file) => file,
+        Err(_) => {
+            return Err("打方文件失败，您的文件可能不是txt文件，如果是，请删除重新导入重试。");
+        }
+    };
     let mmap = unsafe { Mmap::map(&file) };
     let mmap = match mmap {
         Ok(mmap) => mmap,
         Err(_) => return Err("mmap Err"),
     };
-    // 内存映射
-    // 内存映射
     let content = match std::str::from_utf8(&mmap) {
         Ok(con) => con,
         Err(_) => return Err("读取文件出错。"),
     };
-
     let lines: Vec<String> = content
         .lines()
         .map(|line| line.chars().collect())
@@ -422,7 +336,7 @@ fn read_with_mmap_up(
             continue;
         }
         if open {
-            let mut vec_ret = get_a_vec_by_string(line, input.row_size, line_count - 1 - index);
+            let vec_ret = get_a_vec_by_string(line, input.row_size, line_count - 1 - index);
             // 获取到这个vec后，我就开始循环这个vec。把vec里面的值，拿出来，给网页显示用。
             for index_i in (0..vec_ret.len()).rev() {
                 let start_row_index = vec_ret[index_i][0].row_index;
@@ -455,9 +369,6 @@ fn read_with_mmap_up(
     }
     Ok(vec_collect)
 }
-
-fn get_vec(input: &InputValue, st: &str) {}
-
 fn get_a_vec_by_string(st: &String, row_size: usize, line_index: usize) -> OutVec {
     let mut out_line_vec: OutVec = vec![];
     if st.is_empty() {
@@ -482,10 +393,6 @@ fn get_a_vec_by_string(st: &String, row_size: usize, line_index: usize) -> OutVe
             for _ in 0..4 {
                 if out_line_vec[out_line_vec.len() - 1].len() == row_size {
                     continue;
-                    // let veci = vec![];
-                    // out_line_vec.push(veci);
-                    // let mut current_line = out_line_vec.last_mut().unwrap();
-                    // current_line.push(YiwenReadOutput::new(line_index, i, false, ' '));
                 } else {
                     let mut current_line = out_line_vec.last_mut().unwrap();
                     current_line.push(YiwenReadOutput::new(line_index, i, false, ' '));
@@ -511,7 +418,6 @@ fn get_a_vec_by_string(st: &String, row_size: usize, line_index: usize) -> OutVe
         end_index = i;
     }
     let current_line = out_line_vec.last_mut().unwrap();
-
     if current_line.len() != row_size {
         let a = row_size - current_line.len();
         for _ in 0..a {
@@ -527,4 +433,75 @@ pub fn string_to_chars(s: &String) -> Chars {
 fn test_get_a_vec_by_string() {
     let str = String::from("Rust是一种高效的编程语言，它的slogan是\"Rust empowers everyone to build reliable and efficient software.\" 今天我们要学习如何用Rust处理中文Chinese和英文English混合的文本text。 特别注意事项：1. ASCII字符如'A'、'1'等占1个位置 2. 中文汉字如'中'、'文'等全角字符占2个位置 3. Emoji如🦀也占2个位置 4. 标点符号：中文\"，\"占2位，英文\",\"占1位 测试用例：\"Hello世界！\" → 应该显示为：H e l l o 世 界 ! 1 1 1 1 1 2 2 1");
     get_a_vec_by_string(&str, 10, 0);
+}
+pub fn read_with_mmap_chapter(
+    app: &tauri::AppHandle,
+    file_path: String,
+    front_fonts: String,
+    end_fonts: String,
+) -> Result<Vec<BookChapter>, String> {
+    // 尝试通过路径打开文件
+    let file = File::open(&file_path).map_err(|e| e.to_string())?;
+    let mmap = unsafe { Mmap::map(&file) };
+    let mmap = match mmap {
+        Ok(mmap) => mmap,
+        Err(_) => return Err("mmap Err".to_string()),
+    };
+    let content = match std::str::from_utf8(&mmap) {
+        Ok(con) => con,
+        Err(_) => return Err("读取文件出错。".to_string()),
+    };
+    let lines: Vec<String> = content
+        .lines()
+        .map(|line| line.chars().collect())
+        // .rev()
+        .collect();
+    let mut vec = vec![];
+    for (index, line) in lines.iter().enumerate() {
+        if front_fonts.len() == 0 && end_fonts.len() == 0 {
+            // 看当前行是不是
+            if is_chapter_title_general(line) {
+                vec.push(BookChapter {
+                    title: line.trim().to_string(),
+                    index: index as u64,
+                })
+            }
+        } else {
+            if is_chapter_title_general_front_end(line, &front_fonts, &end_fonts) {
+                vec.push(BookChapter {
+                    title: line.trim().to_string(),
+                    index: index as u64,
+                })
+            }
+        }
+    }
+    Ok(vec)
+}
+fn get_en_re() -> &'static Regex {
+    EN_RE.get_or_init(|| Regex::new(r"^(Chapter|Part|Section|Volume)\s+[0-9IVXLC]+$").unwrap())
+}
+fn is_chapter_title_general(line: &str) -> bool {
+    let trimmed = line.trim();
+    // 放宽长度限制，但不要太长
+    if trimmed.len() > 150 {
+        return false;
+    }
+    // 检查是否包含章节模式
+    let chapter_re = get_chapter_re();
+    if chapter_re.is_match(trimmed) {
+        return true;
+    }
+    get_en_re().is_match(trimmed)
+}
+fn get_chapter_re() -> &'static Regex {
+    CHAPTER_RE.get_or_init(|| {
+        Regex::new(r"第(?:\s*[零一二三四五六七八九十百千万亿0-9])+\s*[章节回]").unwrap()
+    })
+}
+// 或者更通用的版本，匹配任何非空白字符
+fn is_chapter_title_general_front_end(str: &str, front: &str, end: &str) -> bool {
+    // 构建动态正则表达式，匹配 "{front} **** {end}" 这样的模式
+    let pattern = format!(r"{}.*{}", regex::escape(front), regex::escape(end));
+    let re = Regex::new(&pattern).unwrap();
+    re.is_match(&str)
 }

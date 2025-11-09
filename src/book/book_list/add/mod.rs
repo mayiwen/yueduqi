@@ -1,7 +1,8 @@
+// 添加电子书页面 src\book\book_list\add\mod.rs
 use crate::myw;
+use book_models::StringError;
 use dioxus::prelude::*;
 use wasm_bindgen_futures::spawn_local;
-
 #[component]
 pub fn I(add_path: EventHandler<String>) -> Element {
     let mut messages = consume_context::<Signal<Vec<myw::MessageItem>>>();
@@ -9,32 +10,27 @@ pub fn I(add_path: EventHandler<String>) -> Element {
     let get_file_path = move || {
         spawn_local(async move {
             let args = serde_wasm_bindgen::to_value(&crate::app::GreetArgs { name: "" }).unwrap();
-            let result = crate::app::invoke("tauri_app_dialog_open", args).await;
-            let new_msg = result.as_string().unwrap_or_default();
-
-            // messages.write().push(myw::MessageItem {
-            //     t: myw::MessageType::INFO,
-            //     m: new_msg.clone(),
-            //     pin: false,
-            // });
-            // 如果获取到了路径
-            if new_msg.len() > 0 {
-                // 获取到了真实的路径。
-                add_path.call(new_msg);
-            } else {
+            let js_value = crate::app::invoke("tauri_app_dialog_open", args).await;
+            // 将 JsValue 转换为 Result
+            let new_msg: StringError = serde_wasm_bindgen::from_value(js_value)
+                .expect("Failed to convert JsValue to Rust type");
+            if new_msg.err.len() > 0 {
                 messages.write().push(myw::MessageItem {
                     t: myw::MessageType::ERROR,
-                    m: String::from("添加书籍失败"),
+                    m: new_msg.err,
                     pin: false,
                 });
+            } else {
+                add_path.call(new_msg.string);
             }
         });
     };
-
     rsx! {
         div {
-            myw::Button { onclick: get_file_path, "导入电子书 utf8 txt" }
-            div { style: "float: right", "诺若电子书阅读器" }
+            myw::Gap { h: "8" }
+            myw::Button { onclick: get_file_path, "导入.txt电子书 " }
+            myw::Gap { h: "8" }
+            div { style: "float: right", "" }
         }
     }
 }

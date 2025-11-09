@@ -1,7 +1,8 @@
+//// 电子书列表 src\book\book_list\mod.rs
 use super::models::Book;
-use crate::book;
 use crate::mayiwen;
 use crate::myw;
+use crate::myw::Color;
 use dioxus::prelude::*;
 pub mod add;
 #[component]
@@ -14,49 +15,38 @@ pub fn I(is_book_list: ReadOnlySignal<bool>, book_click: EventHandler<Book>) -> 
     rsx! {
        div {
            style: "{display_style}",
-
            BookList {
                book_click
            }
        }
     }
 }
-
 #[component]
 pub fn BookList(book_click: EventHandler<Book>) -> Element {
     let mut book_vec: Signal<Vec<Book>> = use_signal(|| {
         let mut vec = vec![];
-        // let book1 = Book {
-        //     path: "C:/download/西游记.txt".to_string(),
-        //     name: "西游记".to_string(),
-        //     total_line: 0,
-        //     line_index: 0,
-        //     font_index: 0,
-        // };
-        // let book2 = Book {
-        //     path: "C:/download/水浒传.txt".to_string(),
-        //     name: "水浒传".to_string(),
-        //     total_line: 0,
-        //     line_index: 0,
-        //     font_index: 0,
-        // };
-        // let book3 = Book {
-        //     path: "C:/download/三国演义.txt".to_string(),
-        //     name: "三国演义".to_string(),
-        //     total_line: 0,
-        //     line_index: 0,
-        //     font_index: 0,
-        // };
-        // vec.push(book1);
-        // vec.push(book3);
-        // vec.push(book2);
-        // vec
         match crate::util::storage::load_books() {
             Ok(ret) => ret,
             Err(_) => vec,
         }
     });
     let on_delete = move |index: usize| {
+        // 获取到当前要删除的的文件名
+        let binding = book_vec();
+        let select_book = binding.get(index);
+        match select_book {
+            Some(book) => {
+                // 如果有这个文件名，则执行删除操作。
+                let book_name = book.path.clone();
+                spawn(async move {
+                    let args =
+                        serde_wasm_bindgen::to_value(&crate::app::GreetArgs { name: &book_name })
+                            .unwrap();
+                    crate::app::invoke("delete_save_file", args).await;
+                });
+            }
+            None => {}
+        }
         book_vec.write().remove(index);
         crate::util::storage::save_books(&book_vec.write());
     };
@@ -65,7 +55,6 @@ pub fn BookList(book_click: EventHandler<Book>) -> Element {
         let mut books = book_vec.write();
         if index > 0 {
             // 确保不是第一个元素
-
             let book = books.remove(index);
             books.insert(index - 1, book);
             crate::util::storage::save_books(&books);
@@ -96,7 +85,6 @@ pub fn BookList(book_click: EventHandler<Book>) -> Element {
     let add_path = move |book_path: String| {
         let mut books = book_vec.write();
         let path_exists = books.iter().any(|book| book.path == book_path);
-
         if path_exists {
             messages.write().push(myw::MessageItem {
                 t: myw::MessageType::ERROR,
@@ -114,7 +102,6 @@ pub fn BookList(book_click: EventHandler<Book>) -> Element {
             crate::util::storage::save_books(&books);
         }
     };
-
     rsx! {
        myw::Gap { h: "12"  }
        add::I { add_path }
@@ -129,7 +116,6 @@ pub fn BookList(book_click: EventHandler<Book>) -> Element {
                     up: on_move_up,
                     down: on_move_down,
                     book_click: book_click,
-
                },
                myw::Gap{h: "8"}
            }
@@ -137,7 +123,6 @@ pub fn BookList(book_click: EventHandler<Book>) -> Element {
        mayiwen::Logo {  }
     }
 }
-
 #[component]
 pub fn BookItem(
     book: Book,
@@ -147,9 +132,16 @@ pub fn BookItem(
     down: EventHandler<usize>,
     book_click: EventHandler<Book>,
 ) -> Element {
+    let mut color = consume_context::<Signal<Color>>();
+    let mut border = "".to_string();
+    if color().color.len() > 0 {
+        border = format!("border: 1px solid {};", color().color);
+    } else {
+        border = "border: 1px solid var(--myw-border);".to_string()
+    }
     rsx! {
         div {
-            style: "border: 1px solid var(--myw-border);
+            style: "{border}
                 borderRadius: 6px;
                 height: 100px;
                 position: 'relative';
@@ -162,10 +154,8 @@ pub fn BookItem(
                 myw::Button{border:"none", style:"width: 40px", onclick: move|_| down.call(index), myw::icon::Down {  }}
                 myw::Button{border:"none", style:"width: 40px", onclick: move|_| remove.call(index), myw::icon::Close {  }}
             }
-            p {class:"ellipsis",style:"font-size: 12px","行标：{book.line_index:} 字标：{book.font_index} "}
-                // 总行数：{book.total_line}
-                h3 { class:"ellipsis","{book.name}",}
-            p {class:"ellipsis-2-lines","{book.path}"}
+            p {style:"font-size: 12px; ","定位：{book.line_index:}/{book.font_index} ",
+            h1 { class:"ellipsis-2-lines break-word", style: "margin-top: 20px; padding-left: 4px","{book.name}",}}
        }
     }
 }

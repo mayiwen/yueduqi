@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "8569450FBD110530BFFDFA7D"
-               BuildableName = "nuoruo_yueduqi.app"
+               BuildableName = "&#x4e00;&#x6587;&#x5c0f;&#x8bf4;&#x9605;&#x8bfb;&#x5668;.app"
                BlueprintName = "yueduqi_iOS"
                ReferencedContainer = "container:yueduqi.xcodeproj">
             </BuildableReference>
@@ -31,7 +31,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "8569450FBD110530BFFDFA7D"
-            BuildableName = "nuoruo_yueduqi.app"
+            BuildableName = "&#x4e00;&#x6587;&#x5c0f;&#x8bf4;&#x9605;&#x8bfb;&#x5668;.app"
             BlueprintName = "yueduqi_iOS"
             ReferencedContainer = "container:yueduqi.xcodeproj">
          </BuildableReference>
@@ -66,7 +66,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "8569450FBD110530BFFDFA7D"
-            BuildableName = "nuoruo_yueduqi.app"
+            BuildableName = "&#x4e00;&#x6587;&#x5c0f;&#x8bf4;&#x9605;&#x8bfb;&#x5668;.app"
             BlueprintName = "yueduqi_iOS"
             ReferencedContainer = "container:yueduqi.xcodeproj">
          </BuildableReference>
@@ -95,7 +95,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "8569450FBD110530BFFDFA7D"
-            BuildableName = "nuoruo_yueduqi.app"
+            BuildableName = "&#x4e00;&#x6587;&#x5c0f;&#x8bf4;&#x9605;&#x8bfb;&#x5668;.app"
             BlueprintName = "yueduqi_iOS"
             ReferencedContainer = "container:yueduqi.xcodeproj">
          </BuildableReference>

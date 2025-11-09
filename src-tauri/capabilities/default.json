@@ -31,8 +31,22 @@
     "fs:allow-write-text-file",
     {
       "identifier": "fs:scope",
-      "allow": [{ "path": "$APPDATA" }, { "path": "$APPDATA/**/*" },
-          { "path": "$APP" }, { "path": "$APP/**/*" }]
-    }
+      "allow": [
+        {
+          "path": "$APPDATA"
+        },
+        {
+          "path": "$APPDATA/**/*"
+        },
+        {
+          "path": "$APP"
+        },
+        {
+          "path": "$APP/**/*"
+        }
+      ]
+    },
+    "shell:default",
+    "opener:default"
   ]
 }

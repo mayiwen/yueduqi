@@ -1,3 +1,4 @@
+//// 参数定义 src\book\models.rs
 use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)] // 必须实现 Clone
 pub struct Book {

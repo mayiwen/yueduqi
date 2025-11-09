@@ -1,3 +1,4 @@
+//// 通用方法定义 src\util\mod.rs
 use wasm_bindgen::JsValue;
 use web_sys::window;
 pub mod storage;
@@ -6,7 +7,6 @@ pub mod storage;
 pub fn extract_file_name(path_str: &str, include_extension: bool) -> String {
     // 处理 Windows 和 Unix 路径分隔符
     let normalized = path_str.replace('\\', "/");
-
     // 获取完整的文件名（包含后缀）
     let full_filename = if let Some(last_slash) = normalized.rfind('/') {
         if last_slash + 1 < normalized.len() {
@@ -17,7 +17,6 @@ pub fn extract_file_name(path_str: &str, include_extension: bool) -> String {
     } else {
         &normalized
     };
-
     if include_extension {
         // 返回包含后缀的文件名
         full_filename.to_string()

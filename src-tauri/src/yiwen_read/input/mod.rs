@@ -1,7 +1,6 @@
-use std::fmt;
-
+//// 入参出理 src-tauri\src\yiwen_read\input\mod.rs
 use crate::yiwen_common::my_enum::Direction;
-
+use std::fmt;
 /** 临时的一个输入类 */
 pub struct InputValue {
     /// 一本书的行号下标

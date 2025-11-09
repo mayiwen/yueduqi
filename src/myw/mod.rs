@@ -1,21 +1,20 @@
+//// 通用功能定义，按钮、图标：消息弹窗等样式定义。 src\myw\mod.rs
 use dioxus::prelude::*;
 use gloo_timers::callback::Interval;
 use std::{
     cell::{Cell, RefCell},
+    fmt::format,
     future::pending,
     rc::Rc,
     thread::sleep,
 };
-
 use web_sys::{
     console, js_sys,
     wasm_bindgen::{prelude::Closure, JsCast},
     window,
 };
 pub mod icon;
-pub mod message;
 // use futures_timer::Delay; // 轻量级定时器
-
 // 定义组件的属性结构
 #[derive(Props, PartialEq, Clone)]
 pub struct ButtonProps {
@@ -30,24 +29,39 @@ pub struct ButtonProps {
     style: String,
     #[props(default = false)]
     active: bool,
-
+    #[props(default = true)]
+    stop: bool,
     // 事件处理函数
     #[props(default)]
     onclick: EventHandler,
-
     // 子元素
     children: Element,
 }
 #[component]
 pub fn Button(props: ButtonProps) -> Element {
+    let mut color = consume_context::<Signal<Color>>();
+    let mut bg = consume_context::<Signal<Background>>();
+    let mut bgi = consume_context::<Signal<BackgroundColor>>();
     // 判断边框的样式
     let border: String = if props.border == "both".to_string() {
-        "1px solid var(--myw-border)".to_string()
+        if color().color.len() > 0 {
+            "1px solid ".to_string() + &color().color
+        } else {
+            "1px solid var(--myw-border)".to_string()
+        }
     } else if props.border == "none".to_string() {
         "1px solid transparent".to_string()
     } else {
         "1px solid var(--myw-border)".to_string()
     };
+    let mut font_color = "".to_string();
+    if color().color.len() > 0 {
+        font_color = format!("color: {}!important;", &color().color);
+    }
+    let mut transparent_bg = "".to_string();
+    if bg.read().color.len() > 0 || bgi().base64.len() > 0 || color().color.len() > 0 {
+        transparent_bg = format!("background-color: transparent!important;");
+    }
     // 判断这个gbutton是否被选择中 选中的时候，加个active类。
     let is_active = if props.active {
         " active".to_string()
@@ -57,29 +71,27 @@ pub fn Button(props: ButtonProps) -> Element {
     rsx! {
         button {
             class: "myw-button {is_active} {props.class}",
-            style: "border: {border}; {props.style}",
+            style: "border: {border}; {props.style}; {font_color} {transparent_bg}",
             onclick: move |event| {
-                event.stop_propagation();
+                if props.stop {
+                    event.stop_propagation();
+                }
                 props.onclick.call(())
             }, // 必须显式绑定事件
             {props.children}
         }
     }
 }
-
 #[derive(Clone, PartialEq)]
 pub struct Tab {
     pub title: String,
     pub content: Element, // 将 v 改为更明确的 content
 }
-
 #[component]
 pub fn Tabset(tabs: Vec<Tab>) -> Element {
     let mut active_tab = use_signal(|| 0);
-
     rsx! {
         div { class: "tabset-container",
-
             // 标签栏
             div { class: "tab-header",
                 for (index , tab) in tabs.iter().enumerate() {
@@ -98,13 +110,11 @@ pub fn Tabset(tabs: Vec<Tab>) -> Element {
         }
     }
 }
-
 #[derive(Clone, PartialEq)]
 pub struct TabTitle {
     pub title: String,
     pub id: u32, // 将 v 改为更明确的 content
 }
-
 #[component]
 pub fn Tabs(
     tabs: Signal<Vec<TabTitle>>, // 响应式标签数据
@@ -118,12 +128,10 @@ pub fn Tabs(
             active_id.set(tabs.read()[0].id);
         }
     });
-
     rsx! {
         div {
             // 标签栏容器
             div { style: "border-bottom: 1px solid var(--myw-border); text-align: left",
-
                 // 动态渲染标签按钮
                 for tab in tabs.read().iter() {
                     {
@@ -146,7 +154,6 @@ pub fn Tabs(
         }
     }
 }
-
 #[component]
 pub fn Gap(
     #[props(default = "")] w: &'static str,
@@ -171,7 +178,6 @@ pub fn Gap(
         div { style: "{style}" }
     }
 }
-
 #[component]
 pub fn MessageView(message: MessageItem) -> Element {
     // 根据消息类型设置不同的样式
@@ -180,26 +186,24 @@ pub fn MessageView(message: MessageItem) -> Element {
         MessageType::ERROR => "var(--myw-redDefault)",
         MessageType::INFO => "var(--myw-blueDefault)",
     };
-
     rsx! {
         p {
             style: format!(
                 "background-color: {bg_color};
-                        border: 1px solid var(--myw-border);
-                        border-radius: 4px;
-                        padding: 4px;
-                        color: var(--myw-bc);
-                        margin-bottom: 4px;
-                        min-width: 300px;
-                        width: 100%;
-                        max-width: 800px;
-                        opacity: 0.9;",
+                border: 1px solid var(--myw-border);
+                border-radius: 4px;
+                padding: 4px;
+                color: var(--myw-bc);
+                margin-bottom: 4px;
+                min-width: 300px;
+                width: 100%;
+                max-width: 800px;
+                opacity: 0.9;",
             ),
             "{message.m}" // 显示实际消息内容
         }
     }
 }
-
 #[derive(Clone, PartialEq)]
 pub enum MessageType {
     WARNING,
@@ -215,7 +219,20 @@ pub struct MessageItem {
     /// 是否固定
     pub pin: bool,
 }
-
+#[derive(Clone, PartialEq)]
+pub struct BackgroundColor {
+    /// type
+    pub base64: String,
+}
+pub struct Background {
+    /// type
+    pub color: String,
+}
+#[derive(Clone, PartialEq)]
+pub struct Color {
+    /// type
+    pub color: String,
+}
 #[component]
 pub fn AddMessage() -> Element {
     let mut messages = consume_context::<Signal<Vec<MessageItem>>>();
@@ -247,7 +264,6 @@ pub fn AddMessage() -> Element {
             interval.cancel();
         }
     });
-
     rsx! {
         div { style: "position: fixed; left: 50%; top: 20px; transform: translate(-50%, 0); z-index: 100000000000000;",
             for message in messages.read().iter() {
@@ -256,7 +272,6 @@ pub fn AddMessage() -> Element {
         }
     }
 }
-
 #[derive(Clone)]
 pub struct TabColumn<T>
 where
@@ -267,7 +282,6 @@ where
     pub id: &'static str,
     pub renderer: Rc<dyn Fn(&T) -> Element>,
 }
-
 impl<T> PartialEq for TabColumn<T>
 where
     T: Clone + PartialEq + 'static,
@@ -279,7 +293,6 @@ where
             && Rc::ptr_eq(&self.renderer, &other.renderer)
     }
 }
-
 #[component]
 pub fn Table<T: Clone + PartialEq + 'static>(
     columns: Signal<Vec<TabColumn<T>>>,
@@ -295,30 +308,26 @@ pub fn Table<T: Clone + PartialEq + 'static>(
     // 使用 use_memo 计算总宽度，当 columns 变化时自动重新计算
     let total_width =
         use_memo(move || columns.read().iter().map(|col| col.width + 9).sum::<u32>() + 1);
-
     rsx! {
         div { class: "table-container", style: "padding: 2px; overflow: auto;",
-
             div { style: "width: {total_width}px;",
-
                 // Header row - 当 columns 变化时会自动重新渲染
                 div {
                     class: "table-header",
                     style: "font-size: 0; height: {header_height}px; margin-bottom: 1px;",
-
                     for (index , col) in columns.read().iter().enumerate() {
                         div {
                             class: "table-header-cell ellipsis",
                             style: format!(
                                 "display: inline-block;
-                                                                                height: {header_height}px;
-                                                                                line-height: {header_height}px;
-                                                                                width: {}px;
-                                                                                font-size: 14px;
-                                                                                padding: 0 4px;
-                                                                                border: 1px solid var(--myw-border);
-                                                                                border-left: {};
-                                                                                background-color: var(--myw-boxBc);",
+                                height: {header_height}px;
+                                line-height: {header_height}px;
+                                width: {}px;
+                                font-size: 14px;
+                                padding: 0 4px;
+                                border: 1px solid var(--myw-border);
+                                border-left: {};
+                                background-color: var(--myw-boxBc);",
                                 col.width,
                                 if index == 0 { "1px solid var(--myw-border)" } else { "none" },
                             ),
@@ -328,10 +337,8 @@ pub fn Table<T: Clone + PartialEq + 'static>(
                         }
                     }
                 }
-
                 // Table body - 当 data 变化时会自动重新渲染
                 div { class: "table-body",
-
                     for (row_index , item) in data.read().iter().enumerate() {
                         div {
                             class: "table-row",
@@ -352,28 +359,25 @@ pub fn Table<T: Clone + PartialEq + 'static>(
                             ondragend: move |_| {
                                 dragged_index.set(None);
                             },
-
                             // draggable="true" dragstart:="start" dragover:="over($)" drop:="drop()"
                             for (col_index , col) in columns.read().iter().enumerate() {
                                 div {
                                     class: "table-cell ellipsis",
                                     style: format!(
                                         "display: inline-block;
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        height: {row_height}px;
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        line-height: {row_height}px;
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        width: {}px;
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        font-size: 14px;
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        padding: 0 4px;
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        border-right: 1px solid var(--myw-border);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        border-bottom: 1px solid var(--myw-border);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        background-color: var(--myw-bc);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        border-left: {};",
+                                        height: {row_height}px;
+                                        line-height: {row_height}px;
+                                        width: {}px;
+                                        font-size: 14px;
+                                        padding: 0 4px;
+                                        border-right: 1px solid var(--myw-border);
+                                        border-bottom: 1px solid var(--myw-border);
+                                        background-color: var(--myw-bc);
+                                        border-left: {};",
                                         col.width,
                                         if col_index == 0 { "1px solid var(--myw-border)" } else { "none" },
                                     ),
                                     key: "{col.id}-{key_fn(item)}",
-
-
                                     // 当数据变化时，闭包会自动获取最新值
                                     {(col.renderer)(item)}
                                 }
@@ -400,14 +404,12 @@ pub fn Modal(
             hidden: !is_open(),
             onclick: move |_| is_open.set(false),
         }
-
         // Modal 内容
         dialog {
             open: is_open(),
             style: "border: 1px solid var(--myw-border);
                    background-color: var(--myw-bc);
                    border-radius: 4px;
-
                    opacity: 1;
                    position: fixed;
                    left: 50%;
@@ -432,8 +434,6 @@ pub fn Modal(
                 // 内容区域
                 {children}
             }
-
-
             div { style: "float: right",
                 Button {
                     onclick: move |_| {
@@ -441,10 +441,8 @@ pub fn Modal(
                     },
                     "确认"
                 }
-
                 Gap { w: "10" }
                 // 关闭按钮
-
                 Button { border: "none", onclick: move |_| is_open.set(false), "取消" }
             }
         }

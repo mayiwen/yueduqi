@@ -11,6 +11,12 @@ body {
 body {
     background-color: var(--myw-bc);
     color: var(--myw-color);
+    background-size: cover; /* 使背景图覆盖整个区域:cite[2] */
+    /* 为安全区域添加内边距，背景会自动延伸至此区域 */
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
 }
 .tac {
     text-align: center;
@@ -224,4 +230,7 @@ input[type="number"] {
 }
 .pa {
     position: absolute;
+}
+.break-word {
+  word-break: break-all;
 }

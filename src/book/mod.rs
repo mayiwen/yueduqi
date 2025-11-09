@@ -1,3 +1,4 @@
+// 页面切换逻辑处理 src\book\mod.rs
 use crate::{
     book::models::{Book, ChangeLocalBook},
     myw,
@@ -7,10 +8,9 @@ mod book_list;
 mod book_read;
 mod book_read_setting;
 pub mod models;
-// 诺若电子书阅读器 主界面
-// 这里的代码还要给中英文混排示例用
+// 一文小说阅读器 主界面
 #[component]
-pub fn Index() -> Element {
+pub fn Index(change_book_status: EventHandler<bool>) -> Element {
     let mut messages = consume_context::<Signal<Vec<myw::MessageItem>>>();
     let mut select_book = use_signal(|| Book {
         path: String::from(""),
@@ -30,11 +30,13 @@ pub fn Index() -> Element {
         });
         select_book.set(book);
         is_book_list.set(false);
+        change_book_status.call(false);
     };
     // 新添加的信号：控制 book_read::I 的显示
     let mut show_book_read = use_signal(|| true);
     let back_click = move |bol: bool| {
         is_book_list.set(bol);
+        change_book_status.call(bol);
     };
     let resize_change = move |bol: bool| {
         // 先隐藏 book_read::I
@@ -43,26 +45,21 @@ pub fn Index() -> Element {
         spawn(async move {
             // 等待一个微任务，确保 UI 已经更新
             gloo_timers::future::TimeoutFuture::new(0).await;
-
             // 重新显示 book_read::I
             show_book_read.set(true);
-
             // 更新重绘计数器
             force_rerender.set(force_rerender() + 1);
         });
     };
-
     let change_local_book = move |book: ChangeLocalBook| {
         select_book.write().line_index = book.row_index;
         select_book.write().font_index = book.font_index;
-
         let mut vec: Vec<Book> = vec![];
         vec = match crate::util::storage::load_books() {
             Ok(ret) => ret,
             Err(_) => vec,
         };
         let path = select_book().path;
-
         // 查找并更新匹配的书籍
         if let Some(found_book) = vec.iter_mut().find(|b| b.path == path) {
             found_book.line_index = book.row_index;
@@ -70,18 +67,15 @@ pub fn Index() -> Element {
         }
         crate::util::storage::save_books(&vec);
     };
-
     let change_local_book_line_index = move |line_index: u64| {
         select_book.write().line_index = line_index;
         select_book.write().font_index = 0;
-
         let mut vec: Vec<Book> = vec![];
         vec = match crate::util::storage::load_books() {
             Ok(ret) => ret,
             Err(_) => vec,
         };
         let path = select_book().path;
-
         // 查找并更新匹配的书籍
         if let Some(found_book) = vec.iter_mut().find(|b| b.path == path) {
             found_book.line_index = line_index;

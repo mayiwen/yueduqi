@@ -1,5 +1,5 @@
+//// 后端参数定义 src-tauri\src\yiwen_common\my_enum\mod.rs
 use serde::Serialize;
-
 /// 方向
 pub enum Direction {
     Up,

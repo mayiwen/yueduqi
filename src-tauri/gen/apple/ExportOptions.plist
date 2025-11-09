@@ -4,5 +4,9 @@
 <dict>
     <key>method</key>
     <string>debugging</string>
+    <key>NSCameraUsageDescription</key>
+    <string>此应用需要使用相机来拍摄照片</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>此应用需要访问您的相册以选择图片</string>
 </dict>
 </plist>
