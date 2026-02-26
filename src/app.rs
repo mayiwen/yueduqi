@@ -54,7 +54,6 @@ pub fn App() -> Element {
         ]
     }));
     let min_click = move || {
-        web_sys::console::log_1(&"up click ".into());
         spawn(async move {
             let a = 1;
             let args = serde_wasm_bindgen::to_value(&a).unwrap();
@@ -62,7 +61,6 @@ pub fn App() -> Element {
         });
     };
     let max_click = move || {
-        web_sys::console::log_1(&"up click ".into());
         spawn(async move {
             let a = 1;
             let args = serde_wasm_bindgen::to_value(&a).unwrap();
@@ -70,7 +68,6 @@ pub fn App() -> Element {
         });
     };
     let close_click = move || {
-        web_sys::console::log_1(&"up click ".into());
         spawn(async move {
             let a = 1;
             let args = serde_wasm_bindgen::to_value(&a).unwrap();
@@ -81,7 +78,6 @@ pub fn App() -> Element {
         is_main_page.set(e);
     };
     let show_info = move || {
-        web_sys::console::log_1(&"up click ".into());
         spawn(async move {
             let mut messages = consume_context::<Signal<Vec<myw::MessageItem>>>();
             messages.write().push(myw::MessageItem {
@@ -104,9 +100,9 @@ pub fn App() -> Element {
                         backg.read().color
                     );
                     // 设置 html 元素
-                    if let Some(html_element) = document.document_element() {
-                        let _ = html_element.set_attribute("style", &style_str);
-                    }
+                    // if let Some(html_element) = document.document_element() {
+                    //     let _ = html_element.set_attribute("style", &style_str);
+                    // }
                     // 设置 body 元素
                     if let Some(body) = document.body() {
                         let _ = body.set_attribute("style", &style_str);
@@ -119,7 +115,8 @@ pub fn App() -> Element {
         link { rel: "stylesheet", href: CSS }
         myw::AddMessage {}
         div {
-            style: "height: 100%;  color: {color().color}; ",
+            color: color.read().color.clone(),
+            style: "height: 100%;  ",
             onmounted: move |data: Event<MountedData>| {
                 if let Some(window) = window() {
                     let ret = match crate::util::storage::load_from_local_storage_u64("theme") {

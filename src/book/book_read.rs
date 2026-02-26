@@ -92,7 +92,7 @@ pub fn I(
                         let new_msg: ResCom<Vec<Vec<YiwenReadOutput>>> =
                             serde_wasm_bindgen::from_value(js_value)
                                 .expect("Failed to convert JsValue to Rust type");
-                        if (new_msg.success) {
+                        if new_msg.success {
                             let arr = new_msg.res;
                             let vec = convert_to_fonts(arr);
                             if let Some(first_element) = vec.first() {
@@ -153,7 +153,6 @@ pub fn I(
         }
     });
     let up_click = move || {
-        web_sys::console::log_1(&"up click ".into());
         spawn(async move {
             let a = super::models::BookParams {
                 line_index: select_book.read().line_index,
@@ -203,7 +202,6 @@ pub fn I(
         let select_book = select_book.to_owned();
         let change_local_book = change_local_book.to_owned();
         move || {
-            web_sys::console::log_1(&"down click ".into());
             // 不需要 mut，直接克隆
             let row_size_clone = row_size.to_owned();
             let font_size_clone = font_size.to_owned();

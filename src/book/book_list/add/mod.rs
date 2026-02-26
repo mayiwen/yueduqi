@@ -30,7 +30,6 @@ pub fn I(add_path: EventHandler<String>) -> Element {
             myw::Gap { h: "8" }
             myw::Button { onclick: get_file_path, "导入.txt电子书 " }
             myw::Gap { h: "8" }
-            div { style: "float: right", "" }
         }
     }
 }

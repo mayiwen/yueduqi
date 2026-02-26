@@ -44,7 +44,7 @@ fn maximize_window(window: tauri::Window) -> Result<(), String> {
     Ok(())
 }
 #[tauri::command]
-fn close_window(app_handle: AppHandle, window: tauri::Window) -> Result<(), String> {
+fn close_window(_app_handle: AppHandle, window: tauri::Window) -> Result<(), String> {
     #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
     {
         window.close().map_err(|e| e.to_string())?;
@@ -52,7 +52,7 @@ fn close_window(app_handle: AppHandle, window: tauri::Window) -> Result<(), Stri
     }
     #[cfg(any(target_os = "android", target_os = "ios"))]
     {
-        app_handle.exit(0);
+        _app_handle.exit(0);
         Ok(())
     }
 }
@@ -68,7 +68,6 @@ fn platform() -> String {
     return "macos".to_string();
     #[cfg(target_os = "linux")]
     return "linux".to_string();
-    "".to_string()
 }
 #[tauri::command]
 fn version(app_handle: AppHandle) -> String {
@@ -100,15 +99,15 @@ fn get_book_show(
         },
     };
     let ret = get_layout_font_core(&input, app);
-    let mut ret_r: Vec<Vec<YiwenReadOutput>> = vec![];
+    let mut _ret_r: Vec<Vec<YiwenReadOutput>> = vec![];
     match ret {
-        Ok(ret) => ret_r = ret,
+        Ok(ret) => _ret_r = ret,
         Err(err) => {
             let vec: Vec<Vec<YiwenReadOutput>> = vec![];
             return ResCom::error(vec, err);
         }
     }
-    ResCom::success(ret_r)
+    ResCom::success(_ret_r)
 }
 use crate::yiwen_read::layout::read_with_mmap_chapter;
 use tauri_plugin_dialog::DialogExt;
@@ -326,7 +325,7 @@ fn count_lines_txt(app: tauri::AppHandle, file_path: String) -> u64 {
 
 #[tauri::command]
  fn open_my_url(app: tauri::AppHandle, url: String)  {
-    app.opener().open_url(url, None::<&str>);
+    let _ = app.opener().open_url(url, None::<&str>);
 }
 
 #[tauri::command]

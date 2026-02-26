@@ -97,6 +97,9 @@ html[data-mayiwen-theme="black"] {
 * {
     font-family: "my-common-font-family";
 }
+input {
+    font-size: 16px;
+}
 
 .myw-button {
     color: var(--myw-color);

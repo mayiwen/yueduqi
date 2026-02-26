@@ -73,25 +73,32 @@ pub fn I(
     let mut bg = consume_context::<Signal<Background>>();
     let mut bgi = consume_context::<Signal<BackgroundColor>>();
     let mut border_style = "".to_string();
-    let mut back_style = "".to_string();
     let mut bg_tran = "".to_string();
     let mut font_color = "".to_string();
-    if color().color.len() > 0 {
+    let close_setting = move|_|  {
+        is_show.set(false);
+    };
+    if color.read().color.len() > 0 {
         border_style = format!("border: 1px solid {};", color().color);
         font_color = format!("color: {};", color().color);
     } else {
         border_style = "border: 1px solid var(--myw-border);".to_string();
     }
-    if bg.read().color.len() > 0 || bgi.read().base64.len() > 0 {
-        back_style = format!(
-            r#"background-image: url({});background-color: {};background-size: cover;"#,
-            bgi().base64,
-            bg.read().color
-        );
-        bg_tran = "background-color: transparent;".to_string();
-    } else {
-        back_style = "background-color: var(--myw-bc);".to_string();
-    }
+
+    bg_tran = "background-color: transparent;".to_string();
+    let back_style_memo = use_memo(move || {
+        if bg.read().color.len() > 0 || bgi.read().base64.len() > 0 {
+            return format!(
+                r#"background-image: url({});background-color: {};background-size: cover;"#,
+                bgi.read().base64,
+                bg.read().color
+            );
+        } else {
+            return "background-color: var(--myw-bc);".to_string();
+        }
+    });
+
+  
     let jump_page_click = move |_| {
         if jump_page() >= line_total() {
             let mut messages = consume_context::<Signal<Vec<myw::MessageItem>>>();
@@ -154,7 +161,7 @@ pub fn I(
             if is_show() {
                 if !is_color_show() && !is_chapter_show() {
                     div { style: "display: inline-block; position: fixed; top: 30px; left: 1px; width:calc(100% - 4px); height: 250px; opacity: 0.98;
-                    {border_style} {back_style} ",
+                    {border_style} {back_style_memo} ",
                         "总行数 {line_total}  跳转的行数从0开始小于总行数"
                         myw::Gap { h: "8" }
                         myw::Button { onclick: move || { jump_page.set(if jump_page() < 10 { 0 } else { jump_page - 10 }) },
@@ -377,8 +384,8 @@ pub fn I(
                     }
                 }
                 if is_color_show() {
-                    div { style: "display: inline-block; position: fixed; top: 30px; left: 1px; width:calc(100% - 4px); height: 250px; opacity: 0.98;
-                    {border_style}  {back_style}",
+                    div { style: "display: inline-block; position: fixed; top: 30px; left: 1px; width:calc(100% - 8px); height: 250px; opacity: 0.98; padding: 2px;
+                    {border_style}  {back_style_memo}",
                         p { style: "text-align: center",
                             myw::Button { onclick: move |_| { is_color_show.set(false) },
                                 "点击退出自定义主题，返回主设置界面"
@@ -386,11 +393,13 @@ pub fn I(
                         }
                     }
                     myw::Gap { h: "38" }
-                    theme::I {}
+                    theme::I {
+                        close_setting
+                    }
                 }
                 if is_chapter_show() {
-                    div { style: "display: inline-block; position: fixed; top: 30px; left: 1px; width:calc(100% - 4px); height: calc(100% - 34px); opacity: 0.98;
-                        {border_style} {back_style}",
+                    div { style: "display: inline-block; position: fixed; top: 30px; left: 1px; width:calc(100% - 8px); height: calc(100% - 34px); opacity: 0.98;  padding: 2px;
+                        {border_style} {back_style_memo}",
                         p { style: "text-align: center",
                             myw::Button { onclick: move |_| { is_chapter_show.set(false) },
                                 "点击退出目录，返回主设置界面"

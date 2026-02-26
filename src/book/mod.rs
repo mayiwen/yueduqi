@@ -100,7 +100,7 @@ pub fn Index(change_book_status: EventHandler<bool>) -> Element {
                 div { style: "height: 100%", class: "this_is_pink",
                     if show_book_read() {
                         book_read::I {
-                            key: force_rerender().to_string(),
+                            key: "{force_rerender()}",
                             is_book_list,
                             back_click,
                             resize_change: resize_change_clone,

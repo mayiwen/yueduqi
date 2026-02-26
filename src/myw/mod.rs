@@ -43,23 +43,32 @@ pub fn Button(props: ButtonProps) -> Element {
     let mut bg = consume_context::<Signal<Background>>();
     let mut bgi = consume_context::<Signal<BackgroundColor>>();
     // 判断边框的样式
-    let border: String = if props.border == "both".to_string() {
-        if color().color.len() > 0 {
-            "1px solid ".to_string() + &color().color
+    let border = use_memo(move || {
+        if props.border == "both".to_string() {
+            if color.read().color.len() > 0 {
+                "1px solid ".to_string() + &color.read().color
+            } else {
+                "1px solid var(--myw-border)".to_string()
+            }
+        } else if props.border == "none".to_string() {
+            "1px solid transparent".to_string()
         } else {
             "1px solid var(--myw-border)".to_string()
         }
-    } else if props.border == "none".to_string() {
-        "1px solid transparent".to_string()
-    } else {
-        "1px solid var(--myw-border)".to_string()
-    };
-    let mut font_color = "".to_string();
-    if color().color.len() > 0 {
-        font_color = format!("color: {}!important;", &color().color);
-    }
+    });
+    
+    
+    
+    let mut font_color = use_memo(move || {
+        if color.read().color.len() > 0 {
+            format!("{}", &color.read().color)
+        } else {
+            "".to_string()
+        }
+    }) ;
+    
     let mut transparent_bg = "".to_string();
-    if bg.read().color.len() > 0 || bgi().base64.len() > 0 || color().color.len() > 0 {
+    if bg.read().color.len() > 0 || bgi().base64.len() > 0 || color.read().color.len() > 0 {
         transparent_bg = format!("background-color: transparent!important;");
     }
     // 判断这个gbutton是否被选择中 选中的时候，加个active类。
@@ -71,7 +80,9 @@ pub fn Button(props: ButtonProps) -> Element {
     rsx! {
         button {
             class: "myw-button {is_active} {props.class}",
-            style: "border: {border}; {props.style}; {font_color} {transparent_bg}",
+            style: "{props.style};  {transparent_bg}",
+            color: font_color.read().clone(),
+            border: border.read().clone(),
             onclick: move |event| {
                 if props.stop {
                     event.stop_propagation();
